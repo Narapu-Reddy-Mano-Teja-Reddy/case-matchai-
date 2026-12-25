@@ -29,6 +29,7 @@ from PIL import Image
 
 from db import init_db
 from security import seed_default_users
+from services.demo_seed_service import seed_demo_clinical_data
 from services.dicom_service import is_dicom_bytes, process_dicom_bytes
 from services.india_hospitals_service import seed_india_hospitals
 from services.quality_service import assess_xray_quality
@@ -44,6 +45,7 @@ async def lifespan(_app: FastAPI):
     seed_default_users()
     seed_reference_cases()
     seed_india_hospitals()
+    seed_demo_clinical_data()
     yield
 
 
