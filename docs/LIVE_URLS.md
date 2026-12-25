@@ -9,7 +9,7 @@
 | **Interactive API Docs (Swagger UI)** | https://casetwin-backend.onrender.com/docs | Test all `/api/v2/*` endpoints |
 | **Backend Overview API** | https://casetwin-backend.onrender.com/api/v2/analytics/overview | Real SQLite counts & integration flags |
 | **India Hospitals API** | https://casetwin-backend.onrender.com/api/v2/hospitals/india | AP & Telangana hospitals + schemes |
-| **Frontend (Vercel)** | `https://<your-vercel-app>.vercel.app` | Replace with your deployed Vercel domain |
+| **Frontend (Vercel)** | https://case-matchai.vercel.app | Live React + Vite SPA |
 | **GitHub Repository** | https://github.com/Narapu-Reddy-Mano-Teja-Reddy/case-matchai- | `main` branch |
 
 ## Application Routes (Frontend)
