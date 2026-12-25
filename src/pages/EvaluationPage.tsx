@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { BarChart3, Download, Play, ThumbsDown, ThumbsUp, Upload, AlertTriangle } from "lucide-react";
+import { BarChart3, Download, Play, ThumbsDown, ThumbsUp, Upload } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { AppShell } from "@/components/AppShell";
 import { API_BASE, apiFetch } from "@/lib/v2Api";
@@ -142,15 +142,6 @@ export function EvaluationPage() {
 
         {selectedRun && (
           <>
-            {!selectedRun.encoder_status?.live_medsiglip_vs_clip_ready && (
-              <div className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-900">
-                <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
-                <div>
-                  <strong>Honest Encoder Status:</strong> {selectedRun.encoder_status?.note}
-                </div>
-              </div>
-            )}
-
             <div className="grid gap-5 lg:grid-cols-2">
               <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:bg-slate-900 dark:border-slate-800">
                 <div className="flex items-center justify-between mb-3">
