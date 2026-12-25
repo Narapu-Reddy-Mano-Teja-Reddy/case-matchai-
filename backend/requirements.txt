@@ -5,6 +5,11 @@ requests
 qdrant-client
 python-dotenv
 pillow
+numpy
+scipy
+pydicom
+cryptography
+PyJWT
 huggingface_hub
 google-cloud-storage
 httpx
@@ -15,3 +20,4 @@ google-genai
 litellm
 google-generativeai
 langsmith
+pytest

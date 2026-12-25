@@ -47,3 +47,12 @@ backend/env.yaml
 
 dataset_cxr_primary.json
 ingest_cxr.py
+
+# CaseTwin 2.0 local runtime data & secrets
+backend/casetwin.db
+backend/casetwin.db-shm
+backend/casetwin.db-wal
+backend/storage/
+backend/.casetwin_local_secrets.json
+.pytest_cache/
+backend/.pytest_cache/

@@ -5,7 +5,10 @@ Payload fields match dataset_schema.json (new nested schema).
 """
 
 import os
-from qdrant_client import QdrantClient
+try:
+    from qdrant_client import QdrantClient
+except ImportError:
+    QdrantClient = None
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -17,8 +20,10 @@ COLLECTION_NAME = os.getenv("COLLECTION_NAME", "chest_xrays")
 _client = None
 
 
-def _get_client() -> QdrantClient:
+def _get_client():
     global _client
+    if QdrantClient is None:
+        raise RuntimeError("qdrant-client is not installed. Run `pip install qdrant-client`.")
     if _client is None:
         _client = QdrantClient(url=QDRANT_URL, api_key=QDRANT_API_KEY)
         print(f"[QdrantService] Connected to {QDRANT_URL}")
@@ -26,62 +31,14 @@ def _get_client() -> QdrantClient:
 
 
 def _compute_context_score(payload: dict, profile: dict) -> float:
+    """
+    Fixed nested + flat schema hybrid context scoring (delegates to retrieval_service).
+    """
     if not profile:
         return 0.0
-    
-    score = 0.0
-    # 1. Demographics
-    p_patient = profile.get("patient", {})
-    p_age = p_patient.get("age_years")
-    p_sex = p_patient.get("sex")
-    
-    p_gender = str(payload.get("gender", "")).lower()
-    if p_sex and p_gender:
-        if p_sex.lower()[:1] == p_gender[:1]:
-            score += 0.1
-            
-    p_age_val = payload.get("age")
-    if p_age is not None and p_age_val is not None:
-        try:
-            diff = abs(float(p_age) - float(p_age_val))
-            if diff <= 5:
-                score += 0.1
-            elif diff <= 10:
-                score += 0.05
-        except (ValueError, TypeError):
-            pass
-            
-    # 2. Clinical matching (diagnoses, symptoms)
-    case_desc = (
-        str(payload.get("diagnosis", "")) + " " +
-        str(payload.get("summary", "")) + " " +
-        str(payload.get("case_text", ""))
-    ).lower()
-    
-    p_assessment = profile.get("assessment", {})
-    p_diag = p_assessment.get("diagnosis_primary", "")
-    if p_diag and str(p_diag).lower() in case_desc:
-        score += 0.3
-        
-    p_pres = profile.get("presentation", {})
-    p_cc = p_pres.get("chief_complaint", "")
-    if p_cc:
-        cc_words = set(w for w in str(p_cc).lower().replace(",", "").split() if len(w) > 3)
-        match_count = sum(1 for w in cc_words if w in case_desc)
-        score += min(0.2, match_count * 0.05)
-        
-    # 3. Findings matching
-    p_findings = profile.get("findings", {})
-    lungs = p_findings.get("lungs", {})
-    if str(lungs.get("consolidation_present")).lower() == "yes" and "consolidation" in case_desc:
-        score += 0.1
-    if str(lungs.get("edema_present")).lower() == "yes" and "edema" in case_desc:
-        score += 0.1
-    pleura = p_findings.get("pleura", {})
-    if str(pleura.get("effusion_present")).lower() == "yes" and "effusion" in case_desc:
-        score += 0.1
-        
-    return score
+    from services.retrieval_service import compute_clinical_and_metadata_scores
+    clin, meta, _, _ = compute_clinical_and_metadata_scores(payload, profile)
+    return round(clin * 0.7 + meta * 0.3, 4)
 
 
 def search_similar(embedding: list[float], profile_data: dict = None, limit: int = 10) -> list[dict]:

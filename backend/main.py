@@ -8,13 +8,17 @@ GET  /health   — health check.
 import os
 from dotenv import load_dotenv
 load_dotenv()
-os.environ["LANGCHAIN_TRACING_V2"] = "true"
-os.environ["LANGCHAIN_PROJECT"] = "casetwin"
+if os.getenv("LANGCHAIN_API_KEY"):
+    os.environ["LANGCHAIN_TRACING_V2"] = "true"
+    os.environ["LANGCHAIN_PROJECT"] = os.getenv("LANGCHAIN_PROJECT", "casetwin")
+else:
+    os.environ["LANGCHAIN_TRACING_V2"] = "false"
 
 import io
 import json
 import re
 import uuid
+from contextlib import asynccontextmanager
 from datetime import datetime
 from typing import List, Optional
 
@@ -23,10 +27,27 @@ from fastapi.responses import StreamingResponse
 from fastapi.middleware.cors import CORSMiddleware
 from PIL import Image
 
+from db import init_db
+from security import seed_default_users
+from services.dicom_service import is_dicom_bytes, process_dicom_bytes
+from services.india_hospitals_service import seed_india_hospitals
+from services.quality_service import assess_xray_quality
+from services.retrieval_service import enrich_qdrant_matches, hybrid_search_local, seed_reference_cases
+from routers.v2_router import router as v2_router
 from embedding_service import generate_embedding, query_medgemma
 from qdrant_service import search_similar
 
-app = FastAPI(title="CaseTwin API", version="1.0.0")
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    init_db()
+    seed_default_users()
+    seed_reference_cases()
+    seed_india_hospitals()
+    yield
+
+
+app = FastAPI(title="CaseTwin 2.0 API", version="2.0.0", lifespan=lifespan)
 
 # Origins: comma-separated list injected via ALLOWED_ORIGINS env var in prod.
 # Falls back to localhost dev origins when the var is not set.
@@ -39,14 +60,26 @@ _allowed_origins = [o.strip() for o in _raw_origins.split(",")]
 app.add_middleware(
     CORSMiddleware,
     allow_origins=_allowed_origins,
+    allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
+app.include_router(v2_router)
+
 
 @app.get("/health")
 def health():
-    return {"status": "ok"}
+    return {
+        "status": "ok",
+        "version": "2.0.0",
+        "integrations": {
+            "qdrant": bool(os.getenv("QDRANT_URL", "").strip()),
+            "medsiglip": bool(os.getenv("MEDSIGLIP_ENDPOINT", "").strip()),
+            "medgemma": bool(os.getenv("MEDGEMMA_ENDPOINT", "").strip()),
+            "gemini": bool(os.getenv("GEMINI_API_KEY", "").strip()),
+        },
+    }
 
 
 @app.post("/search")
@@ -56,18 +89,29 @@ async def search(
     limit: int = 10
 ):
     """
-    Accept a chest X-ray image, generate a MedSiglip embedding,
-    and return the top `limit` similar cases from Qdrant, re-ranked
-    using the extracted CaseProfile.
+    Accept a chest X-ray image (JPEG/PNG/WEBP/GIF or DICOM .dcm), assess quality,
+    generate a MedSiglip embedding (or graceful local hybrid fallback if unconfigured),
+    and return the top `limit` similar cases with separate image/clinical scores.
     """
-    if file.content_type not in ("image/jpeg", "image/png", "image/webp", "image/gif"):
-        raise HTTPException(status_code=400, detail="Only image files are accepted (jpg, png, webp).")
+    contents = await file.read()
+    filename = file.filename or "upload.png"
+    is_dcm = is_dicom_bytes(contents, filename)
+
+    if not is_dcm and file.content_type not in ("image/jpeg", "image/png", "image/webp", "image/gif", "application/dicom", "application/octet-stream"):
+        raise HTTPException(status_code=400, detail="Only image or DICOM (.dcm) files are accepted.")
 
     try:
-        contents = await file.read()
-        image = Image.open(io.BytesIO(contents)).convert("RGB")
+        if is_dcm:
+            dcm_res = process_dicom_bytes(contents, original_filename=filename, save_original=True)
+            image = dcm_res["image"]
+            dcm_meta = dcm_res["metadata"]
+        else:
+            image = Image.open(io.BytesIO(contents)).convert("RGB")
+            dcm_meta = None
     except Exception as e:
-        raise HTTPException(status_code=400, detail=f"Could not read image: {e}")
+        raise HTTPException(status_code=400, detail=f"Could not read image/DICOM: {e}")
+
+    quality = assess_xray_quality(image)
 
     parsed_profile = None
     if profile:
@@ -76,23 +120,24 @@ async def search(
         except Exception as e:
             print(f"Warning: Failed to parse profile JSON: {e}")
 
-    try:
-        embedding = generate_embedding(image)
-    except Exception as e:
-        err_str = str(e)
-        if "503" in err_str or "Service Unavailable" in err_str:
-            raise HTTPException(
-                status_code=503, 
-                detail="The AI image matching model is currently waking up or unavailable. Please try again in about 1-2 minutes."
-            )
-        raise HTTPException(status_code=500, detail=f"Embedding generation failed: {e}")
+    use_live = bool(os.getenv("QDRANT_URL", "").strip() and os.getenv("MEDSIGLIP_ENDPOINT", "").strip())
+    if use_live:
+        try:
+            embedding = generate_embedding(image)
+            raw_matches = search_similar(embedding, profile_data=parsed_profile, limit=max(limit, 20))
+            enriched = enrich_qdrant_matches(raw_matches, profile_data=parsed_profile, limit=limit)
+            enriched["quality"] = quality
+            enriched["is_dicom"] = is_dcm
+            enriched["dicom_metadata"] = dcm_meta
+            return enriched
+        except Exception as e:
+            print(f"[Search] Live Qdrant/MedSigLIP failed ({e}); falling back to local hybrid retrieval.")
 
-    try:
-        matches = search_similar(embedding, profile_data=parsed_profile, limit=limit)
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Qdrant search failed: {e}")
-
-    return {"matches": matches, "count": len(matches)}
+    result = hybrid_search_local(image=image, profile_data=parsed_profile, limit=limit)
+    result["quality"] = quality
+    result["is_dicom"] = is_dcm
+    result["dicom_metadata"] = dcm_meta
+    return result
 
 
 # ──────────────────────────────────────────────────────────────────────────────
@@ -194,40 +239,10 @@ async def compare_insights(
         except Exception as e:
             print(f"MedGemma match box extraction error: {e}")
             
-    # Fallback to simulated bounding boxes if model fails or doesn't support coordinates
-    if not orig_box or not match_box:
-        # Generate pseudo-random deterministic coordinates based on diagnosis and URL
-        import hashlib
-        hash_input = f"{match_diagnosis}-{match_image_url or 'local'}".encode()
-        h = int(hashlib.md5(hash_input).hexdigest()[:8], 16)
-        
-        # Base ranges
-        y_center = 200 + (h % 500)
-        x_center = 200 + ((h // 500) % 500)
-        box_size = 150 + (h % 200)
-        
-        if not orig_box:
-            orig_box = [
-                max(0, y_center - box_size//2),
-                max(0, x_center - box_size//2),
-                min(1000, y_center + box_size//2),
-                min(1000, x_center + box_size//2)
-            ]
-        if not match_box:
-            # Shift match box slightly
-            y_shift = -50 + (h % 100)
-            x_shift = -50 + ((h // 100) % 100)
-            match_box = [
-                max(0, orig_box[0] + y_shift),
-                max(0, orig_box[1] + x_shift),
-                min(1000, orig_box[2] + y_shift),
-                min(1000, orig_box[3] + x_shift)
-            ]
-
-    orig_region = get_region_text(orig_box) if orig_box else "the affected region"
-    match_region = get_region_text(match_box) if match_box else "the affected region"
-    
-    import re
+    # Honesty guarantee: never fabricate synthetic bounding boxes when MedGemma cannot localize
+    localization_available = bool(orig_box)
+    orig_region = get_region_text(orig_box) if orig_box else "an unlocalized region"
+    match_region = get_region_text(match_box) if match_box else "an unlocalized region"
 
     # Build a tight prompt that forces a single, concise, non-repeating output
     hpi = parsed_payload.get("presentation", {}).get("hpi", "")
@@ -278,12 +293,18 @@ async def compare_insights(
 
     except Exception as e:
         print(f"MedGemma unified extraction error: {e}")
-        gen_text = "Unable to complete AI analysis at this time."
+        gen_text = (
+            "Live MedGemma comparative analysis is unavailable in this environment "
+            "(configure MEDGEMMA_ENDPOINT in backend/.env). "
+            "No synthetic bounding boxes or fabricated localization coordinates were generated."
+        )
 
     return {
         "insights_text": gen_text,
         "original_box": orig_box,
         "match_box": match_box,
+        "localization_available": localization_available,
+        "localization_source": "medgemma" if localization_available else "unavailable",
     }
 
 
@@ -872,8 +893,6 @@ async def enhance_profile(
     except Exception as e:
         print(f"MedGemma enhance error: {e}")
         return {"synthesis": "I'm sorry, I couldn't generate the clinical synthesis right now.", "imaging_context": None}
-
-    return {"synthesis": "Unable to process the request.", "imaging_context": None}
 
 
 # ──────────────────────────────────────────────────────────────────────────────
