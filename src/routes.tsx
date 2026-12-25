@@ -16,7 +16,8 @@ import { PatientsTimelinePage } from "@/pages/PatientsTimelinePage";
 export function AppRoutes() {
   return (
     <Routes>
-      {/* CaseTwin 2.0 Routes */}
+      {/* CaseTwin 2.0 Routes (Default Home) */}
+      <Route path="/" element={<OverviewV2Page />} />
       <Route path="/v2" element={<OverviewV2Page />} />
       <Route path="/hybrid" element={<HybridLabPage />} />
       <Route path="/evaluation" element={<EvaluationPage />} />
@@ -27,12 +28,12 @@ export function AppRoutes() {
       <Route path="/settings-auth" element={<AuthAuditPage />} />
 
       {/* Preserved CaseTwin 1.0 Routes */}
-      <Route path="/" element={<DashboardPage />} />
+      <Route path="/classic" element={<DashboardPage />} />
       <Route path="/doctor" element={<DoctorDashboardPage />} />
       <Route path="/patient-suite" element={<PatientHealthSuitePage />} />
       <Route path="/phr" element={<PatientPHRPage />} />
       <Route path="/about" element={<AboutPage />} />
-      <Route path="*" element={<Navigate to="/v2" replace />} />
+      <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );
 }

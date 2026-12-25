@@ -27,7 +27,7 @@ const NAV_GROUPS = [
   {
     title: "Clinical",
     items: [
-      { to: "/v2", label: "Home", icon: Home },
+      { to: "/", label: "Home", icon: Home },
       { to: "/hybrid", label: "Analyze X-Ray", icon: FileScan },
       { to: "/patients", label: "Patients", icon: Users },
     ],
@@ -43,7 +43,7 @@ const NAV_GROUPS = [
   },
   {
     title: "Legacy",
-    items: [{ to: "/", label: "Classic Engine", icon: LayoutDashboard }],
+    items: [{ to: "/classic", label: "Classic Engine", icon: LayoutDashboard }],
   },
 ];
 
@@ -64,7 +64,7 @@ export function AppShell({ breadcrumb, children }: AppShellProps) {
     <div className="flex h-full flex-col bg-white dark:bg-slate-900">
       {/* Logo */}
       <div className="flex items-center justify-between px-5 pt-5 pb-4 border-b border-slate-100 dark:border-slate-800">
-        <Link to="/v2" onClick={() => setMobileOpen(false)} className="block w-full">
+        <Link to="/" onClick={() => setMobileOpen(false)} className="block w-full">
           <div className="rounded-xl bg-white px-2 py-1.5">
             <img
               src="/casetwin-logo.png"
