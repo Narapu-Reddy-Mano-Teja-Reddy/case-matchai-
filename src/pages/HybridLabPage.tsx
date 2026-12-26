@@ -283,15 +283,19 @@ export function HybridLabPage() {
   return (
     <AppShell breadcrumb="Hybrid Retrieval, DICOM & Explainable AI Lab">
       <div className="space-y-6">
-        {/* Upload + Clinical Profile */}
-        <div className="grid gap-5 lg:grid-cols-12">
-          <div className="lg:col-span-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm space-y-4 dark:bg-slate-900 dark:border-slate-800">
+        {/* Upload First -> Reveal Clinical Context after X-Ray is uploaded */}
+        <div className={file ? "grid gap-5 lg:grid-cols-12" : "mx-auto max-w-2xl"}>
+          <div className={`${file ? "lg:col-span-5" : ""} rounded-2xl border border-slate-200 bg-white p-6 shadow-sm space-y-4 dark:bg-slate-900 dark:border-slate-800`}>
             <h1 className="flex items-center gap-2 text-lg font-bold text-slate-900 dark:text-white">
-              <FileScan className="h-5 w-5 text-blue-600" /> X-ray / DICOM Upload
+              <FileScan className="h-5 w-5 text-blue-600" /> {file ? "Uploaded X-Ray / DICOM" : "Step 1: Upload Chest X-Ray or DICOM"}
             </h1>
-            <label className="flex flex-col items-center justify-center rounded-xl border-2 border-dashed border-blue-200 bg-blue-50/30 p-5 text-center cursor-pointer hover:bg-blue-50/60 transition">
-              <span className="text-xs font-semibold text-blue-700">Click to select PNG, JPG, WEBP or DICOM (.dcm)</span>
-              <span className="mt-1 text-[11px] text-slate-500">Automatic quality gate &amp; DICOM PII tag stripping</span>
+            <label className="flex flex-col items-center justify-center rounded-xl border-2 border-dashed border-blue-200 bg-blue-50/30 p-7 text-center cursor-pointer hover:bg-blue-50/60 transition">
+              <span className="text-sm font-semibold text-blue-700">
+                {file ? "Change X-Ray / DICOM file" : "Click to select PNG, JPG, WEBP or DICOM (.dcm)"}
+              </span>
+              <span className="mt-1 text-[11px] text-slate-500">
+                Automatic quality check &amp; DICOM PII tag stripping. Clinical fields appear right after upload.
+              </span>
               <input type="file" accept=".png,.jpg,.jpeg,.webp,.dcm,.dicom" className="hidden" onChange={(e) => handleFileSelected(e.target.files?.[0] || null)} />
             </label>
 
@@ -354,8 +358,9 @@ export function HybridLabPage() {
             )}
           </div>
 
+          {file && (
           <div className="lg:col-span-7 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm space-y-4 dark:bg-slate-900 dark:border-slate-800">
-            <h2 className="text-lg font-bold text-slate-900 dark:text-white">Clinical Context &amp; Hybrid Ranking Weights</h2>
+            <h2 className="text-lg font-bold text-slate-900 dark:text-white">Step 2: Clinical Context &amp; Hybrid Ranking Weights</h2>
             <div className="grid gap-3 sm:grid-cols-4 text-xs">
               <label className="space-y-1">
                 <span className="font-medium text-slate-600">Age</span>
@@ -436,6 +441,7 @@ export function HybridLabPage() {
               </div>
             )}
           </div>
+          )}
         </div>
 
         {/* Grad-CAM Explainability Card */}
