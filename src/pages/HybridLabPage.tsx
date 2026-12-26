@@ -1,22 +1,36 @@
 import { useState } from "react";
 import {
   AlertTriangle,
+  Building2,
   CheckCircle2,
   Download,
+  ExternalLink,
   Eye,
   FileScan,
+  Phone,
   Search,
+  Send,
   ShieldAlert,
   ThumbsDown,
   ThumbsUp,
 } from "lucide-react";
+import { Link } from "react-router-dom";
 import { AppShell } from "@/components/AppShell";
 import {
   apiFetch,
   type DifferentialCandidate,
   type HybridMatch,
+  type IndiaHospital,
   type QualityReport,
 } from "@/lib/v2Api";
+
+function mapFindingToSpecialty(text: string): string {
+  const t = (text || "").toLowerCase();
+  if (/(heart|cardio|edema|chf|coronary)/.test(t)) return "Cardiology";
+  if (/(cancer|tumor|mass|nodule|oncol)/.test(t)) return "Oncology";
+  if (/(pneumon|effusion|pneumothorax|tb|tubercul|copd|asthma|consolid|atelectas|lung|pulmon)/.test(t)) return "Pulmonology";
+  return "";
+}
 
 export function HybridLabPage() {
   const [file, setFile] = useState<File | null>(null);
@@ -54,6 +68,13 @@ export function HybridLabPage() {
   const [error, setError] = useState<string | null>(null);
   const [feedbackSent, setFeedbackSent] = useState<Record<string, number>>({});
   const [commentMap, setCommentMap] = useState<Record<string, string>>({});
+
+  // Suggested Hospitals & Emergency Referral state
+  const [suggestedHospitals, setSuggestedHospitals] = useState<IndiaHospital[]>([]);
+  const [matchedSpecialty, setMatchedSpecialty] = useState<string>("");
+  const [referralNoteMap, setReferralNoteMap] = useState<Record<string, string>>({});
+  const [referralUrgencyMap, setReferralUrgencyMap] = useState<Record<string, "emergent" | "semi-urgent" | "routine">>({});
+  const [referralSentMap, setReferralSentMap] = useState<Record<string, string>>({});
 
   const toggleFinding = (f: string) => {
     setFindings((prev) => (prev.includes(f) ? prev.filter((x) => x !== f) : [...prev, f]));
@@ -150,10 +171,55 @@ export function HybridLabPage() {
       setModeNotice(res.mode_notice || null);
       if (res.quality) setQuality(res.quality);
       if (res.dicom_metadata) setDicomMeta(res.dicom_metadata);
+
+      // Automatically suggest hospitals capable of handling the top finding / specialty
+      const topFinding =
+        res.differential_comparison?.candidates?.[0]?.finding ||
+        res.matches?.[0]?.diagnosis ||
+        diagnosis;
+      const spec = mapFindingToSpecialty(`${topFinding} ${diagnosis} ${findings.join(" ")}`);
+      setMatchedSpecialty(spec || "General / Emergency");
+      try {
+        const qs = spec ? `?specialty=${encodeURIComponent(spec)}` : "";
+        const hRes = await apiFetch<{ hospitals: IndiaHospital[] }>(`/api/v2/hospitals/india${qs}`);
+        const list = (hRes.hospitals || []).slice(0, 4);
+        setSuggestedHospitals(list);
+        const defaultNote = `Emergency case — suspected ${topFinding}. Requesting urgent ${spec || "specialist"} evaluation and case review.`;
+        setReferralNoteMap((prev) => {
+          const next = { ...prev };
+          for (const h of list) {
+            if (!next[h.id]) next[h.id] = defaultNote;
+          }
+          return next;
+        });
+      } catch {
+        setSuggestedHospitals([]);
+      }
     } catch (e: any) {
       setError(e.message);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleSendHospitalReferral = async (h: IndiaHospital) => {
+    const urgency = referralUrgencyMap[h.id] || "emergent";
+    const note = (referralNoteMap[h.id] || "").trim() || `Emergency case referral for ${diagnosis}.`;
+    try {
+      const res = await apiFetch<{ id: string; status: string }>("/api/v2/referrals", {
+        method: "POST",
+        body: JSON.stringify({
+          hospital_id: h.id,
+          hospital_name: h.name,
+          scheme_used: h.schemes[0] || "Confirm directly with hospital",
+          specialty: matchedSpecialty || h.specialties[0] || "Pulmonology",
+          urgency,
+          notes: note,
+        }),
+      });
+      setReferralSentMap((prev) => ({ ...prev, [h.id]: res.status }));
+    } catch (e: any) {
+      setError(`Referral failed: ${e.message}`);
     }
   };
 
@@ -385,13 +451,26 @@ export function HybridLabPage() {
                 <div><p className="text-[11px] font-semibold mb-1">Overlay</p><img src={gradcam.overlay_image_url} className="rounded-lg bg-black w-full h-56 object-contain" /></div>
               </div>
             ) : (
-              <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-900 space-y-2">
-                <p className="font-semibold">Genuine Grad-CAM Unavailable in Current Runtime</p>
-                <p>{gradcam.reason}</p>
-                <ul className="list-disc pl-5 space-y-1">
-                  {gradcam.limitations?.map((l: string, i: number) => <li key={i}>{l}</li>)}
-                </ul>
-                {gradcam.setup_instructions && <p className="font-mono text-[11px] bg-white/70 p-2 rounded border border-amber-200">{gradcam.setup_instructions}</p>}
+              <div className="rounded-xl border border-blue-100 bg-blue-50/50 p-4 text-xs text-slate-700 space-y-2">
+                <p className="font-semibold text-slate-900">
+                  Grad-CAM Heatmap Not Active on This Server
+                </p>
+                <p>
+                  To keep clinical safety strict, CaseTwin never generates fake or synthetic heatmaps.
+                  Use the <strong>Differential Finding Comparison</strong>, <strong>Similar Cases</strong>, and
+                  <strong> Evidence Breakdown</strong> below for explainable decision support.
+                </p>
+                <details className="pt-1">
+                  <summary className="cursor-pointer font-medium text-blue-700 hover:underline">
+                    Technical setup details (for enabling genuine PyTorch Grad-CAM)
+                  </summary>
+                  <div className="mt-2 space-y-1.5 text-[11px] text-slate-600">
+                    <p>{gradcam.reason}</p>
+                    {gradcam.setup_instructions && (
+                      <p className="font-mono bg-white p-2 rounded border border-blue-200">{gradcam.setup_instructions}</p>
+                    )}
+                  </div>
+                </details>
               </div>
             )}
           </div>
@@ -430,6 +509,100 @@ export function HybridLabPage() {
             <p className="text-[11px] text-slate-600">{differential.disclaimer}</p>
           </div>
         ) : null}
+
+        {/* Suggested Hospitals & Emergency Referral */}
+        {suggestedHospitals.length > 0 && (
+          <div className="rounded-2xl border border-cyan-200 bg-white p-5 shadow-sm space-y-4 dark:bg-slate-900 dark:border-slate-800">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="flex items-center gap-2 text-base font-bold text-slate-900 dark:text-white">
+                  <Building2 className="h-5 w-5 text-cyan-600" />
+                  Suggested Hospitals for {matchedSpecialty} &amp; Emergency Referral
+                </h2>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Send an urgent referral note or emergency alert directly to the CaseTwin referral tracker. Confirm live bed/doctor availability with the hospital before transfer.
+                </p>
+              </div>
+              <Link to="/india-hospitals" className="text-xs font-semibold text-blue-600 hover:underline">
+                View All Hospitals &amp; Map →
+              </Link>
+            </div>
+
+            <div className="grid gap-4 md:grid-cols-2">
+              {suggestedHospitals.map((h) => {
+                const sentStatus = referralSentMap[h.id];
+                const urgency = referralUrgencyMap[h.id] || "emergent";
+                return (
+                  <div key={h.id} className="rounded-xl border border-slate-200 bg-slate-50/60 p-4 space-y-2.5 text-xs dark:bg-slate-800/50 dark:border-slate-700">
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <h3 className="text-sm font-bold text-slate-900 dark:text-white">{h.name}</h3>
+                        <p className="text-slate-500">{h.city}, {h.state}</p>
+                      </div>
+                      <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold capitalize ${h.hospital_type === "government" ? "bg-emerald-50 text-emerald-700" : "bg-blue-50 text-blue-700"}`}>
+                        {h.hospital_type}
+                      </span>
+                    </div>
+
+                    <div className="flex flex-wrap gap-1">
+                      {h.schemes.length > 0 ? h.schemes.map((sc) => (
+                        <span key={sc} className="rounded bg-indigo-50 px-2 py-0.5 text-[10px] font-semibold text-indigo-700">{sc}</span>
+                      )) : (
+                        <span className="rounded bg-slate-200 px-2 py-0.5 text-[10px] text-slate-600">Confirm schemes directly</span>
+                      )}
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-3 text-[11px] text-slate-600">
+                      {h.phone && <span className="inline-flex items-center gap-1"><Phone className="h-3 w-3" /> {h.phone}</span>}
+                      <a href={h.source_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-blue-600 hover:underline">
+                        Official Portal <ExternalLink className="h-3 w-3" />
+                      </a>
+                    </div>
+
+                    <div className="space-y-2 pt-1">
+                      <div className="flex items-center gap-2">
+                        <span className="text-[11px] font-semibold text-slate-600">Priority:</span>
+                        <select
+                          value={urgency}
+                          onChange={(e) => setReferralUrgencyMap((prev) => ({ ...prev, [h.id]: e.target.value as any }))}
+                          className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] font-semibold"
+                        >
+                          <option value="emergent">Emergent (Urgent)</option>
+                          <option value="semi-urgent">Semi-Urgent</option>
+                          <option value="routine">Routine</option>
+                        </select>
+                      </div>
+                      <textarea
+                        rows={2}
+                        className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px]"
+                        placeholder="Add emergency case note for the hospital..."
+                        value={referralNoteMap[h.id] || ""}
+                        onChange={(e) => setReferralNoteMap((prev) => ({ ...prev, [h.id]: e.target.value }))}
+                      />
+                      {sentStatus ? (
+                        <div className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-50 border border-emerald-200 px-3 py-1.5 text-[11px] font-semibold text-emerald-800">
+                          <CheckCircle2 className="h-3.5 w-3.5" />
+                          Referral logged ({sentStatus}) — track in India Hospitals
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => handleSendHospitalReferral(h)}
+                          className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[11px] font-semibold text-white transition ${
+                            urgency === "emergent" ? "bg-rose-600 hover:bg-rose-700" : "bg-blue-600 hover:bg-blue-700"
+                          }`}
+                        >
+                          <Send className="h-3 w-3" />
+                          {urgency === "emergent" ? "Send Emergency Referral Note" : "Send Referral Note"}
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
 
         {/* Matches List */}
         {matches.length > 0 && (
