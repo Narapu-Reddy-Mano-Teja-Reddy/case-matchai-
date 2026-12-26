@@ -316,29 +316,96 @@ _SEED_CASES = [
 ]
 
 
+_INDIAN_MALE_FIRST = [
+    "Ramesh", "Suresh", "Venkatesh", "Prakash", "Srinivas", "Kiran", "Rajesh", "Mahesh",
+    "Harish", "Nikhil", "Anil", "Pavan", "Karthik", "Sai", "Rohan", "Naveen", "Ajay",
+    "Deepak", "Mohan", "Gopal", "Vikram", "Arjun", "Santosh", "Ashok", "Varun",
+]
+_INDIAN_FEMALE_FIRST = [
+    "Lakshmi", "Ananya", "Padma", "Kavitha", "Swathi", "Sujatha", "Meena", "Divya",
+    "Priya", "Bhavani", "Sandhya", "Radha", "Keerthi", "Deepika", "Nandini", "Sneha",
+    "Revathi", "Sowmya", "Shravani", "Haritha", "Madhavi", "Rekha", "Geetha", "Aruna",
+]
+_INDIAN_LAST_NAMES = [
+    "Reddy", "Rao", "Naidu", "Sharma", "Verma", "Nair", "Patel", "Kumar",
+    "Goud", "Yadav", "Murthy", "Sastry", "Chowdary", "Varma", "Shetty", "Iyer",
+    "Prasad", "Babu", "Gupta", "Raju", "Menon", "Chandra", "Kulkarni", "Joshi",
+]
+
+_CHEST_CASE_TEMPLATES = [
+    ("Community-Acquired Pneumonia", "PA", "Fever, productive cough, dyspnea", "productive cough, high-grade fever, and focal lower-zone consolidation on chest X-ray", {"lungs": {"consolidation_present": "yes"}, "pleura": {"effusion_present": "no"}, "cardiomediastinal": {"cardiomegaly": "no"}}, ["hypertension", "type 2 diabetes"], "favorable", "Improved after targeted antibiotic therapy"),
+    ("Community-Acquired Pneumonia", "PA", "Cough, chills, pleuritic chest pain", "acute cough with chills and patchy unilateral air-space opacity suggestive of bacterial pneumonia", {"lungs": {"consolidation_present": "yes"}, "pleura": {"effusion_present": "no"}, "cardiomediastinal": {"cardiomegaly": "no"}}, ["COPD"], "favorable", "Resolved with inpatient antibiotics and hydration"),
+    ("Pleural Effusion", "PA", "Progressive shortness of breath and orthopnea", "blunting of costophrenic angle with moderate unilateral pleural effusion", {"lungs": {"edema_present": "yes"}, "pleura": {"effusion_present": "yes"}, "cardiomediastinal": {"cardiomegaly": "yes"}}, ["heart failure", "hypertension"], "favorable", "Improved following diuresis and thoracentesis"),
+    ("Pleural Effusion", "AP", "Dull chest ache, mild dyspnea", "layering pleural fluid with mild adjacent compressive atelectasis", {"lungs": {"atelectasis_present": "yes"}, "pleura": {"effusion_present": "yes"}, "cardiomediastinal": {"cardiomegaly": "no"}}, ["chronic kidney disease"], "favorable", "Stabilized after fluid drainage and monitoring"),
+    ("Pulmonary Tuberculosis", "PA", "Chronic cough, night sweats, weight loss", "6-week cough with evening low-grade fever and upper-lobe cavitary infiltrate", {"lungs": {"consolidation_present": "yes"}, "pleura": {"effusion_present": "no"}, "cardiomediastinal": {"cardiomegaly": "no"}}, [], "favorable", "Initiated standard anti-tubercular therapy with clinical improvement"),
+    ("Pulmonary Tuberculosis", "PA", "Persistent cough, fatigue, low fever", "upper-zone patchy opacities and hilar fullness consistent with pulmonary TB", {"lungs": {"consolidation_present": "yes"}, "pleura": {"effusion_present": "yes"}, "cardiomediastinal": {"cardiomegaly": "no"}}, ["type 2 diabetes"], "favorable", "Responded on DOTS follow-up"),
+    ("Congestive Heart Failure", "AP", "Orthopnea, bilateral leg swelling, dyspnea", "cardiomegaly with bilateral perihilar congestion and small pleural effusions", {"lungs": {"edema_present": "yes"}, "pleura": {"effusion_present": "yes"}, "cardiomediastinal": {"cardiomegaly": "yes"}}, ["heart failure", "hypertension", "atrial fibrillation"], "favorable", "Improved with IV loop diuretics"),
+    ("Pulmonary Edema", "AP", "Acute hypoxia, frothy sputum, dyspnea", "diffuse perihilar bat-wing alveolar edema with enlarged cardiac silhouette", {"lungs": {"edema_present": "yes"}, "pleura": {"effusion_present": "no"}, "cardiomediastinal": {"cardiomegaly": "yes"}}, ["coronary artery disease", "type 2 diabetes"], "favorable", "Stabilized with non-invasive ventilation and diuresis"),
+    ("Pneumothorax", "PA", "Sudden sharp chest pain and breathlessness", "visible visceral pleural line with absent peripheral lung markings", {"lungs": {"atelectasis_present": "yes"}, "pleura": {"pneumothorax_present": "yes"}, "cardiomediastinal": {"cardiomegaly": "no"}}, [], "favorable", "Full lung re-expansion after observation/chest tube"),
+    ("COPD Exacerbation", "PA", "Worsening wheeze, dyspnea, chronic cough", "hyperinflated lung fields with flattened diaphragms and no focal consolidation", {"lungs": {"consolidation_present": "no"}, "pleura": {"effusion_present": "no"}, "cardiomediastinal": {"cardiomegaly": "no"}}, ["COPD", "hypertension"], "favorable", "Improved with bronchodilators and short-course steroids"),
+    ("Pulmonary Nodule", "PA", "Incidental finding, former smoker", "solitary peripheral nodule in upper lobe without effusion or lymphadenopathy", {"lungs": {"consolidation_present": "no"}, "pleura": {"effusion_present": "no"}, "cardiomediastinal": {"cardiomegaly": "no"}}, ["COPD"], "unknown", "Referred for high-resolution chest CT and specialist review"),
+    ("Atelectasis", "AP", "Mild dyspnea, post-operative cough", "linear band-like subsegmental opacity at lung base with minor volume loss", {"lungs": {"atelectasis_present": "yes"}, "pleura": {"effusion_present": "no"}, "cardiomediastinal": {"cardiomegaly": "no"}}, ["obesity"], "favorable", "Resolved with chest physiotherapy and incentive spirometry"),
+    ("Bronchiectasis", "PA", "Recurrent productive cough, intermittent hemoptysis", "tram-track bronchial markings and lower-zone coarse opacities", {"lungs": {"consolidation_present": "yes"}, "pleura": {"effusion_present": "no"}, "cardiomediastinal": {"cardiomegaly": "no"}}, ["asthma"], "favorable", "Stabilized on airway clearance therapy and antibiotics"),
+    ("Interstitial Lung Disease", "PA", "Dry cough, exertional dyspnea", "bilateral reticular interstitial markings predominantly in lower zones", {"lungs": {"consolidation_present": "no"}, "pleura": {"effusion_present": "no"}, "cardiomediastinal": {"cardiomegaly": "no"}}, ["hypertension"], "unknown", "Referred to pulmonology for PFT and HRCT evaluation"),
+    ("No Acute Cardiopulmonary Abnormality", "PA", "Routine screening, mild non-specific chest discomfort", "clear lung fields bilaterally, normal cardiac silhouette, sharp costophrenic angles", {"lungs": {"consolidation_present": "no", "edema_present": "no"}, "pleura": {"effusion_present": "no", "pneumothorax_present": "no"}, "cardiomediastinal": {"cardiomegaly": "no"}}, [], "favorable", "No acute cardiopulmonary intervention required"),
+]
+
+
 def seed_reference_cases() -> None:
+    """
+    Seed 20 distinct synthetic/anonymized Indian chest reference cases for EACH hospital
+    in the AP/Telangana directory (14 * 20 = 280 historical reference records).
+    Clearly tagged as synthetic reference cases (NOT real patient PII).
+    """
+    from services.india_hospitals_service import seed_india_hospitals
+    seed_india_hospitals()
+
     conn = get_conn()
-    count = conn.execute("SELECT COUNT(*) FROM medical_cases").fetchone()[0]
-    if count > 0:
+    hospitals = conn.execute("SELECT id, name, state FROM hospitals ORDER BY name").fetchall()
+    expected_min = max(len(hospitals) * 20, 20)
+    current_count = conn.execute("SELECT COUNT(*) FROM medical_cases").fetchone()[0]
+    if current_count >= expected_min:
         return
+
     now = utc_now_iso()
-    for row in _SEED_CASES:
-        cid, diag, age, sex, view, mod, cc, hpi, findings, comorb, outcome, detail, fac, journal, yr, pmc = row
-        conn.execute(
-            """
-            INSERT OR IGNORE INTO medical_cases
-            (id, diagnosis, age_years, sex, view_position, modality, chief_complaint, hpi,
-             findings_json, comorbidities_json, outcome, outcome_detail, facility, journal, year, pmc_id, source_note, created_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-            """,
-            (
-                cid, diag, age, sex, view, mod, cc, hpi,
+    rows_to_insert = []
+    for h_idx, h in enumerate(hospitals):
+        hid = h["id"]
+        hname = h["name"]
+        for c_idx in range(20):
+            cid = f"ref-{hid}-c{c_idx + 1:02d}"
+            tmpl = _CHEST_CASE_TEMPLATES[(h_idx * 3 + c_idx) % len(_CHEST_CASE_TEMPLATES)]
+            diag, view, cc, hpi_core, findings, comorb, outcome, detail = tmpl
+
+            is_male = ((h_idx + c_idx) % 2 == 0)
+            sex = "male" if is_male else "female"
+            first_pool = _INDIAN_MALE_FIRST if is_male else _INDIAN_FEMALE_FIRST
+            first = first_pool[(h_idx * 7 + c_idx * 3) % len(first_pool)]
+            last = _INDIAN_LAST_NAMES[(h_idx * 5 + c_idx * 11) % len(_INDIAN_LAST_NAMES)]
+            patient_name = f"{first} {last}"
+
+            age = 22 + ((h_idx * 13 + c_idx * 7) % 58)
+            year = 2022 + ((h_idx + c_idx) % 5)
+            hpi = f"{age}-year-old {sex} ({patient_name}) seen at {hname} presenting with {cc}; {hpi_core}."
+            ref_code = f"REF-{hid.split('-')[-1].upper()}-{c_idx + 1:02d}"
+
+            rows_to_insert.append((
+                cid, patient_name, diag, age, sex, view, "CXR", cc, hpi,
                 json.dumps(findings), json.dumps(comorb), outcome, detail,
-                fac, journal, yr, pmc,
-                "Structured local fallback reference record (used when Qdrant Cloud is not configured).",
+                hname, "CaseTwin Hospital Reference Cohort (Synthetic)", year, ref_code,
+                "Synthetic/anonymized historical reference case for matching demonstrations (not real patient PII).",
                 now,
-            ),
-        )
+            ))
+
+    conn.executemany(
+        """
+        INSERT OR IGNORE INTO medical_cases
+        (id, patient_name, diagnosis, age_years, sex, view_position, modality, chief_complaint, hpi,
+         findings_json, comorbidities_json, outcome, outcome_detail, facility, journal, year, pmc_id, source_note, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """,
+        rows_to_insert,
+    )
     conn.commit()
 
 
@@ -414,6 +481,7 @@ def hybrid_search_local(
 
         scored.append({
             "case_id": d["id"],
+            "patient_name": d.get("patient_name") or "",
             "score": round(final_score * 100),
             "hybrid_score": round(final_score, 4),
             "image_score": round(img_score, 4),

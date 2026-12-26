@@ -1,4 +1,4 @@
-at"""
+"""
 CaseTwin 2.0 - Optional Synthetic Demo Data Seeder.
 Disabled by default (ALLOW_DEMO_CLINICAL_SEED=false) so dashboard KPIs always
 reflect ONLY real user-created patients, scans, feedback, and referrals.

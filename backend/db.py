@@ -196,6 +196,7 @@ def init_db() -> None:
 
             CREATE TABLE IF NOT EXISTS medical_cases (
                 id TEXT PRIMARY KEY,
+                patient_name TEXT DEFAULT '',
                 diagnosis TEXT NOT NULL,
                 age_years INTEGER,
                 sex TEXT,
@@ -236,7 +237,15 @@ def init_db() -> None:
         )
         conn.commit()
         _migrate_users_table_if_needed(conn)
+        _migrate_medical_cases_table_if_needed(conn)
         _initialized = True
+
+
+def _migrate_medical_cases_table_if_needed(conn: sqlite3.Connection) -> None:
+    cols = {r[1] for r in conn.execute("PRAGMA table_info(medical_cases)").fetchall()}
+    if cols and "patient_name" not in cols:
+        conn.execute("ALTER TABLE medical_cases ADD COLUMN patient_name TEXT DEFAULT ''")
+        conn.commit()
 
 
 def _migrate_users_table_if_needed(conn: sqlite3.Connection) -> None:

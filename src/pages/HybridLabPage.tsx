@@ -615,6 +615,11 @@ export function HybridLabPage() {
                     <div>
                       <span className="text-[10px] font-bold uppercase text-blue-700">#{idx + 1} Twin • {m.facility}</span>
                       <h3 className="text-base font-bold text-slate-900 dark:text-white">{m.diagnosis}</h3>
+                      {m.patient_name && (
+                        <p className="text-xs font-semibold text-cyan-800 dark:text-cyan-300 mt-0.5">
+                          Past Patient: {m.patient_name} <span className="text-[10px] font-normal text-slate-400">(Reference Case)</span>
+                        </p>
+                      )}
                       <p className="text-[11px] text-slate-500">{m.age ?? "—"}y {m.gender ?? ""} • {m.radiology_view} • {m.year ?? ""}</p>
                     </div>
                     <div className="text-right">

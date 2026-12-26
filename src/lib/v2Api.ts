@@ -68,6 +68,7 @@ export interface QualityReport {
 
 export interface HybridMatch {
   case_id: string;
+  patient_name?: string;
   score: number;
   hybrid_score: number;
   image_score: number;
