@@ -1,7 +1,9 @@
-"""
+at"""
 CaseTwin 2.0 - Optional Synthetic Demo Data Seeder.
-Runs ONLY when ALLOW_DEMO_SEED=true AND the patients table is empty.
-All records are clearly marked as synthetic demo data for presentations/testing.
+Disabled by default (ALLOW_DEMO_CLINICAL_SEED=false) so dashboard KPIs always
+reflect ONLY real user-created patients, scans, feedback, and referrals.
+When disabled, removes only previously auto-seeded synthetic `*-demo-*` rows
+without touching any real user-created records.
 """
 
 from __future__ import annotations
@@ -13,9 +15,26 @@ from db import get_conn, utc_now_iso
 from security import encrypt_json, pseudonymize_id
 from services.evaluation_service import run_benchmark_evaluation
 
+_DEMO_PATIENT_IDS = ("pt-demo-001", "pt-demo-002", "pt-demo-003")
+_DEMO_SCAN_IDS = ("scan-demo-001", "scan-demo-002", "scan-demo-003")
+_DEMO_COMMENT_IDS = ("cmt-demo-001", "cmt-demo-002")
+_DEMO_FEEDBACK_IDS = ("fb-demo-001", "fb-demo-002", "fb-demo-003", "fb-demo-004", "fb-demo-005")
+_DEMO_REFERRAL_IDS = ("ref-demo-001", "ref-demo-002", "ref-demo-003")
+
+
+def _cleanup_synthetic_demo_rows() -> None:
+    conn = get_conn()
+    conn.execute(f"DELETE FROM referrals WHERE id IN ({','.join('?' * len(_DEMO_REFERRAL_IDS))})", _DEMO_REFERRAL_IDS)
+    conn.execute(f"DELETE FROM case_feedback WHERE id IN ({','.join('?' * len(_DEMO_FEEDBACK_IDS))})", _DEMO_FEEDBACK_IDS)
+    conn.execute(f"DELETE FROM case_comments WHERE id IN ({','.join('?' * len(_DEMO_COMMENT_IDS))})", _DEMO_COMMENT_IDS)
+    conn.execute(f"DELETE FROM patient_scans WHERE id IN ({','.join('?' * len(_DEMO_SCAN_IDS))})", _DEMO_SCAN_IDS)
+    conn.execute(f"DELETE FROM patients WHERE id IN ({','.join('?' * len(_DEMO_PATIENT_IDS))})", _DEMO_PATIENT_IDS)
+    conn.commit()
+
 
 def seed_demo_clinical_data() -> None:
-    if os.getenv("ALLOW_DEMO_SEED", "true").lower() not in ("1", "true", "yes"):
+    if os.getenv("ALLOW_DEMO_CLINICAL_SEED", "false").lower() not in ("1", "true", "yes"):
+        _cleanup_synthetic_demo_rows()
         return
 
     conn = get_conn()
