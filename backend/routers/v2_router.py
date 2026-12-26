@@ -927,6 +927,72 @@ def hospital_respond_referral(
     }
 
 
+# ── Reference Chest Cases Browser (for /matches) ────────────────────────────
+
+@router.get("/cases")
+def list_reference_cases(
+    diagnosis: Optional[str] = Query(default=None),
+    facility: Optional[str] = Query(default=None),
+    search: Optional[str] = Query(default=None),
+    limit: int = Query(default=60, ge=1, le=300),
+):
+    seed_reference_cases()
+    conn = get_conn()
+    clauses = []
+    params: list[Any] = []
+    if diagnosis and diagnosis.lower() != "all":
+        clauses.append("LOWER(diagnosis) LIKE ?")
+        params.append(f"%{diagnosis.lower()}%")
+    if facility and facility.lower() != "all":
+        clauses.append("LOWER(facility) LIKE ?")
+        params.append(f"%{facility.lower()}%")
+    if search and search.strip():
+        q = f"%{search.strip().lower()}%"
+        clauses.append("(LOWER(patient_name) LIKE ? OR LOWER(diagnosis) LIKE ? OR LOWER(chief_complaint) LIKE ? OR LOWER(hpi) LIKE ? OR LOWER(facility) LIKE ?)")
+        params.extend([q, q, q, q, q])
+
+    where_sql = ("WHERE " + " AND ".join(clauses)) if clauses else ""
+    rows = conn.execute(
+        f"SELECT * FROM medical_cases {where_sql} ORDER BY facility, id LIMIT ?",
+        (*params, limit),
+    ).fetchall()
+
+    total_count = conn.execute(f"SELECT COUNT(*) FROM medical_cases {where_sql}", tuple(params)).fetchone()[0]
+    distinct_dx = [r[0] for r in conn.execute("SELECT DISTINCT diagnosis FROM medical_cases ORDER BY diagnosis").fetchall()]
+    distinct_fac = [r[0] for r in conn.execute("SELECT DISTINCT facility FROM medical_cases ORDER BY facility").fetchall()]
+
+    cases = []
+    for r in rows:
+        d = dict(r)
+        cases.append({
+            "case_id": d["id"],
+            "patient_name": d.get("patient_name") or "",
+            "diagnosis": d["diagnosis"],
+            "age_years": d["age_years"],
+            "sex": d["sex"],
+            "view_position": d["view_position"],
+            "modality": d["modality"],
+            "chief_complaint": d["chief_complaint"],
+            "hpi": d["hpi"],
+            "findings": parse_json_col(d["findings_json"], {}),
+            "comorbidities": parse_json_col(d["comorbidities_json"], []),
+            "outcome": d["outcome"],
+            "outcome_detail": d["outcome_detail"],
+            "facility": d["facility"],
+            "year": d["year"],
+            "ref_code": d["pmc_id"],
+            "source_note": d["source_note"],
+        })
+
+    return {
+        "cases": cases,
+        "count": len(cases),
+        "total": total_count,
+        "diagnoses": distinct_dx,
+        "facilities": distinct_fac,
+    }
+
+
 # ── Medical Research RAG ─────────────────────────────────────────────────────
 
 @router.post("/rag/search")

@@ -7,7 +7,9 @@ import { EvaluationPage } from "@/pages/EvaluationPage";
 import { HospitalInboxPage } from "@/pages/HospitalInboxPage";
 import { HybridLabPage } from "@/pages/HybridLabPage";
 import { IndiaHospitalsPage } from "@/pages/IndiaHospitalsPage";
+import { MatchesPage } from "@/pages/MatchesPage";
 import { MedicalRagPage } from "@/pages/MedicalRagPage";
+import { MemoPage } from "@/pages/MemoPage";
 import { MultilingualPage } from "@/pages/MultilingualPage";
 import { OverviewV2Page } from "@/pages/OverviewV2Page";
 import { PatientHealthSuitePage } from "@/pages/PatientHealthSuitePage";
@@ -21,6 +23,8 @@ export function AppRoutes() {
       <Route path="/" element={<OverviewV2Page />} />
       <Route path="/v2" element={<OverviewV2Page />} />
       <Route path="/hybrid" element={<HybridLabPage />} />
+      <Route path="/matches" element={<MatchesPage />} />
+      <Route path="/memo" element={<MemoPage />} />
       <Route path="/evaluation" element={<EvaluationPage />} />
       <Route path="/patients" element={<PatientsTimelinePage />} />
       <Route path="/research-rag" element={<MedicalRagPage />} />
