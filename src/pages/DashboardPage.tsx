@@ -393,7 +393,7 @@ function UploadScreen({
                   <div className="space-y-2">
                     <h3 className="text-[17px] font-semibold text-zinc-900 tracking-tight">Case Profile Empty</h3>
                     <p className="text-[14px] leading-relaxed text-zinc-500">
-                      Talk to the Copilot on the right. Share patient evidence, labs, and imaging to watch the intelligent case profile automatically appear here.
+                      Talk to Jiva AI on the right. Share patient evidence, labs, and imaging to watch the intelligent case profile automatically appear here.
                     </p>
                   </div>
 
@@ -955,10 +955,10 @@ function MatchesScreen({
           <button
             onClick={() => setShowTwinChat(true)}
             className="absolute bottom-6 right-6 flex items-center gap-2 px-4 py-2.5 rounded-full bg-zinc-900 text-white text-[13px] font-semibold shadow-xl hover:bg-zinc-800 hover:scale-105 active:scale-95 transition-all z-10"
-            aria-label="Open clinical copilot"
+            aria-label="Open Jiva AI"
           >
             <Activity className="h-4 w-4" />
-            Ask Copilot
+            Ask Jiva AI
           </button>
         </div>
       )}

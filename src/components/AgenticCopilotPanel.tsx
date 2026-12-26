@@ -444,7 +444,7 @@ export function AgenticCopilotPanel({
                     </div>
                     <div>
                         <h2 className="text-[15px] font-semibold leading-5 text-[var(--mr-text)]">
-                            Clinical Copilot
+                            Jiva AI
                         </h2>
                         <div className="flex items-center gap-1.5">
                             <span
@@ -551,7 +551,7 @@ export function AgenticCopilotPanel({
                         onKeyDown={handleKeyDown}
                         placeholder={
                             state.phase === "greeting"
-                                ? "Ask Copilot, attach a file, or add evidence..."
+                                ? "Ask Jiva AI, attach a file, or add evidence..."
                                 : state.phase === "ready" || state.phase === "expanded"
                                     ? "Profile complete — continue adding supplemental information..."
                                     : "Answer the question above, or add more evidence..."

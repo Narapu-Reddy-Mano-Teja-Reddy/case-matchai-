@@ -20,6 +20,7 @@ import {
   X,
 } from "lucide-react";
 import { useAuthStore } from "@/store/authStore";
+import { JivaAiDrawer } from "@/components/JivaAiDrawer";
 
 interface AppShellProps {
   breadcrumb: string;
@@ -195,6 +196,7 @@ export function AppShell({ breadcrumb, children }: AppShellProps) {
           {children}
         </main>
       </div>
+      <JivaAiDrawer />
     </div>
   );
 }

@@ -76,7 +76,7 @@ export function createInitialState(): OrchestratorState {
         phase: "greeting",
         messages: [
             assistantMsg(
-                "Clinical Copilot online. I'll guide you through building a complete case profile.\n\nDrop imaging studies (DICOM, JPG, PNG) or documents (PDF, DOCX, TXT) directly into the chat, or paste a clinical note. I'll extract, structure, and ask follow-up questions until the profile is ready for routing.",
+                "Jiva AI online. I'll guide you through building a complete case profile.\n\nDrop imaging studies (DICOM, JPG, PNG) or documents (PDF, DOCX, TXT) directly into the chat, or paste a clinical note. I'll extract, structure, and ask follow-up questions until the profile is ready for routing.",
             ),
         ],
         currentQuestion: null,
