@@ -51,9 +51,10 @@ def init_db() -> None:
                 id TEXT PRIMARY KEY,
                 email TEXT UNIQUE NOT NULL,
                 full_name TEXT NOT NULL,
-                role TEXT NOT NULL CHECK(role IN ('admin', 'doctor', 'researcher')),
+                role TEXT NOT NULL CHECK(role IN ('admin', 'doctor', 'researcher', 'hospital')),
                 specialty TEXT DEFAULT '',
                 license_id TEXT DEFAULT '',
+                hospital_id TEXT DEFAULT '',
                 password_hash TEXT NOT NULL,
                 is_active INTEGER NOT NULL DEFAULT 1,
                 created_at TEXT NOT NULL
@@ -234,7 +235,41 @@ def init_db() -> None:
             """
         )
         conn.commit()
+        _migrate_users_table_if_needed(conn)
         _initialized = True
+
+
+def _migrate_users_table_if_needed(conn: sqlite3.Connection) -> None:
+    """Safely migrate existing SQLite `users` table to allow role='hospital' and hospital_id column."""
+    row = conn.execute("SELECT sql FROM sqlite_master WHERE type='table' AND name='users'").fetchone()
+    if not row:
+        return
+    sql_text = row[0] or ""
+    if "'hospital'" in sql_text and "hospital_id" in sql_text:
+        return
+    conn.execute("PRAGMA foreign_keys=OFF;")
+    conn.executescript(
+        """
+        CREATE TABLE IF NOT EXISTS users_new (
+            id TEXT PRIMARY KEY,
+            email TEXT UNIQUE NOT NULL,
+            full_name TEXT NOT NULL,
+            role TEXT NOT NULL CHECK(role IN ('admin', 'doctor', 'researcher', 'hospital')),
+            specialty TEXT DEFAULT '',
+            license_id TEXT DEFAULT '',
+            hospital_id TEXT DEFAULT '',
+            password_hash TEXT NOT NULL,
+            is_active INTEGER NOT NULL DEFAULT 1,
+            created_at TEXT NOT NULL
+        );
+        INSERT INTO users_new (id, email, full_name, role, specialty, license_id, hospital_id, password_hash, is_active, created_at)
+        SELECT id, email, full_name, role, specialty, license_id, '', password_hash, is_active, created_at FROM users;
+        DROP TABLE users;
+        ALTER TABLE users_new RENAME TO users;
+        """
+    )
+    conn.execute("PRAGMA foreign_keys=ON;")
+    conn.commit()
 
 
 def row_to_dict(row: Optional[sqlite3.Row]) -> Optional[dict[str, Any]]:

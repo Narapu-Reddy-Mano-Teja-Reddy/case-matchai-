@@ -50,9 +50,10 @@ export interface AuthUser {
   id: string;
   email: string;
   full_name: string;
-  role: "admin" | "doctor" | "researcher";
+  role: "admin" | "doctor" | "researcher" | "hospital";
   specialty?: string;
   license_id?: string;
+  hospital_id?: string;
 }
 
 export interface QualityReport {

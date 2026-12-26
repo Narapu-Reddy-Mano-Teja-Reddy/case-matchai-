@@ -121,6 +121,7 @@ def create_access_token(user: dict[str, Any]) -> str:
         "email": user["email"],
         "role": user["role"],
         "name": user["full_name"],
+        "hospital_id": user.get("hospital_id") or "",
         "iat": int(now.timestamp()),
         "exp": int((now + timedelta(hours=JWT_EXPIRE_HOURS)).timestamp()),
     }
@@ -144,7 +145,7 @@ def get_optional_user(
     payload = decode_access_token(credentials.credentials)
     conn = get_conn()
     row = conn.execute(
-        "SELECT id, email, full_name, role, specialty, license_id, is_active, created_at FROM users WHERE id = ?",
+        "SELECT id, email, full_name, role, specialty, license_id, hospital_id, is_active, created_at FROM users WHERE id = ?",
         (payload.get("sub"),),
     ).fetchone()
     user = row_to_dict(row)
@@ -212,14 +213,10 @@ def log_audit(
 # ── Dev Seed Users ───────────────────────────────────────────────────────────
 
 def seed_default_users() -> None:
-    """Create clearly-marked local development accounts if the users table is empty."""
+    """Create clearly-marked local development accounts (including demo hospital desks)."""
     if os.getenv("ALLOW_DEMO_SEED", "true").lower() not in ("1", "true", "yes"):
         return
     conn = get_conn()
-    count = conn.execute("SELECT COUNT(*) FROM users").fetchone()[0]
-    if count > 0:
-        return
-
     now = utc_now_iso()
     defaults = [
         (
@@ -229,6 +226,7 @@ def seed_default_users() -> None:
             "admin",
             "Platform Administration",
             "ADM-LOCAL-01",
+            "",
             hash_password("Admin@12345"),
         ),
         (
@@ -238,6 +236,7 @@ def seed_default_users() -> None:
             "doctor",
             "Pulmonology & Critical Care",
             "NMC-DEMO-001",
+            "",
             hash_password("Doctor@12345"),
         ),
         (
@@ -247,13 +246,34 @@ def seed_default_users() -> None:
             "researcher",
             "Medical Imaging AI Research",
             "RES-LOCAL-01",
+            "",
             hash_password("Research@12345"),
+        ),
+        (
+            "usr-hosp-aiims-001",
+            "aiims@casetwin.local",
+            "AIIMS Mangalagiri Referral Desk",
+            "hospital",
+            "Emergency & Pulmonology Intake",
+            "HOSP-AP-001",
+            "in-ap-aiims-mgl",
+            hash_password("Hospital@12345"),
+        ),
+        (
+            "usr-hosp-nims-001",
+            "nims@casetwin.local",
+            "NIMS Hyderabad Referral Desk",
+            "hospital",
+            "Tertiary Referral Desk",
+            "HOSP-TS-001",
+            "in-ts-nims-hyd",
+            hash_password("Hospital@12345"),
         ),
     ]
     conn.executemany(
         """
-        INSERT OR IGNORE INTO users (id, email, full_name, role, specialty, license_id, password_hash, is_active, created_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?)
+        INSERT OR IGNORE INTO users (id, email, full_name, role, specialty, license_id, hospital_id, password_hash, is_active, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?)
         """,
         [(*d, now) for d in defaults],
     )

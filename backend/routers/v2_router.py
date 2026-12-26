@@ -60,9 +60,15 @@ class RegisterRequest(BaseModel):
     email: str
     password: str = Field(min_length=8)
     full_name: str
-    role: str = Field(default="doctor", pattern="^(doctor|researcher)$")
+    role: str = Field(default="doctor", pattern="^(doctor|researcher|hospital)$")
     specialty: str = ""
     license_id: str = ""
+    hospital_id: str = ""
+
+
+class HospitalRespondRequest(BaseModel):
+    status: str = Field(pattern="^(under_review|accepted|scheduled|completed|declined)$")
+    response_note: str = Field(default="", max_length=1500)
 
 
 class LoginRequest(BaseModel):
@@ -175,13 +181,13 @@ def register(req: RegisterRequest, request: Request):
     now = utc_now_iso()
     conn.execute(
         """
-        INSERT INTO users (id, email, full_name, role, specialty, license_id, password_hash, is_active, created_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?)
+        INSERT INTO users (id, email, full_name, role, specialty, license_id, hospital_id, password_hash, is_active, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?)
         """,
-        (user_id, email, req.full_name.strip(), req.role, req.specialty.strip(), req.license_id.strip(), hash_password(req.password), now),
+        (user_id, email, req.full_name.strip(), req.role, req.specialty.strip(), req.license_id.strip(), req.hospital_id.strip(), hash_password(req.password), now),
     )
     conn.commit()
-    user = {"id": user_id, "email": email, "full_name": req.full_name.strip(), "role": req.role, "specialty": req.specialty.strip(), "license_id": req.license_id.strip()}
+    user = {"id": user_id, "email": email, "full_name": req.full_name.strip(), "role": req.role, "specialty": req.specialty.strip(), "license_id": req.license_id.strip(), "hospital_id": req.hospital_id.strip()}
     token = create_access_token(user)
     log_audit("auth.register", "user", user=user, resource_id=user_id, request=request)
     return {"access_token": token, "token_type": "bearer", "user": user}
@@ -196,7 +202,7 @@ def login(req: LoginRequest, request: Request):
     if not user or not user.get("is_active") or not verify_password(req.password, user["password_hash"]):
         log_audit("auth.login_failed", "user", details={"email": email}, request=request)
         raise HTTPException(status_code=401, detail="Invalid email or password.")
-    public_user = {k: user[k] for k in ("id", "email", "full_name", "role", "specialty", "license_id", "created_at")}
+    public_user = {k: user.get(k, "") for k in ("id", "email", "full_name", "role", "specialty", "license_id", "hospital_id", "created_at")}
     token = create_access_token(public_user)
     log_audit("auth.login", "user", user=public_user, resource_id=user["id"], request=request)
     return {"access_token": token, "token_type": "bearer", "user": public_user}
@@ -838,6 +844,87 @@ def update_referral(referral_id: str, req: ReferralUpdateRequest, request: Reque
     conn.commit()
     log_audit("referral.update", "referral", user=user, resource_id=referral_id, details={"status": req.status}, request=request)
     return {"id": referral_id, "status": req.status, "notes": notes, "updated_at": now}
+
+
+# ── Hospital Referral Inbox (Hospital / Admin Roles) ─────────────────────────
+
+@router.get("/hospital/inbox")
+def hospital_inbox(
+    hospital_id: Optional[str] = Query(default=None),
+    user: dict[str, Any] = Depends(require_roles("hospital", "admin")),
+):
+    conn = get_conn()
+    target_hosp = (user.get("hospital_id") or "").strip() if user["role"] == "hospital" else (hospital_id or "").strip()
+
+    order_sql = """
+        CASE urgency
+            WHEN 'emergent' THEN 0
+            WHEN 'semi-urgent' THEN 1
+            ELSE 2
+        END,
+        created_at DESC
+    """
+    if target_hosp:
+        rows = conn.execute(
+            f"SELECT * FROM referrals WHERE hospital_id = ? ORDER BY {order_sql}",
+            (target_hosp,),
+        ).fetchall()
+    else:
+        rows = conn.execute(f"SELECT * FROM referrals ORDER BY {order_sql}").fetchall()
+
+    items = [dict(r) for r in rows]
+    emergent_count = sum(1 for x in items if x["urgency"] == "emergent" and x["status"] not in ("completed", "declined"))
+    return {
+        "hospital_id": target_hosp or "all",
+        "referrals": items,
+        "count": len(items),
+        "emergent_open_count": emergent_count,
+    }
+
+
+@router.post("/hospital/inbox/{referral_id}/respond")
+def hospital_respond_referral(
+    referral_id: str,
+    req: HospitalRespondRequest,
+    request: Request,
+    user: dict[str, Any] = Depends(require_roles("hospital", "admin")),
+):
+    conn = get_conn()
+    row = conn.execute("SELECT * FROM referrals WHERE id = ?", (referral_id,)).fetchone()
+    if not row:
+        raise HTTPException(status_code=404, detail="Referral not found.")
+    ref = dict(row)
+
+    if user["role"] == "hospital":
+        user_hosp = (user.get("hospital_id") or "").strip()
+        if user_hosp and ref.get("hospital_id") and ref["hospital_id"] != user_hosp:
+            raise HTTPException(status_code=403, detail="This referral belongs to a different hospital.")
+
+    now = utc_now_iso()
+    updated_notes = ref.get("notes") or ""
+    if req.response_note.strip():
+        stamp = f"\n[{now[:16].replace('T', ' ')} UTC • {user['full_name']} ({req.status.upper()})]: {req.response_note.strip()}"
+        updated_notes = (updated_notes + stamp).strip()
+
+    conn.execute(
+        "UPDATE referrals SET status = ?, notes = ?, updated_at = ? WHERE id = ?",
+        (req.status, updated_notes, now, referral_id),
+    )
+    conn.commit()
+    log_audit(
+        "hospital.referral_respond",
+        "referral",
+        user=user,
+        resource_id=referral_id,
+        details={"status": req.status, "hospital_id": ref.get("hospital_id")},
+        request=request,
+    )
+    return {
+        "id": referral_id,
+        "status": req.status,
+        "notes": updated_notes,
+        "updated_at": now,
+    }
 
 
 # ── Medical Research RAG ─────────────────────────────────────────────────────

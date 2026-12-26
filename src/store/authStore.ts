@@ -7,7 +7,7 @@ interface AuthState {
   loading: boolean;
   darkMode: boolean;
   login: (email: string, password: string) => Promise<AuthUser>;
-  register: (payload: { email: string; password: string; full_name: string; role: "doctor" | "researcher"; specialty?: string; license_id?: string }) => Promise<AuthUser>;
+  register: (payload: { email: string; password: string; full_name: string; role: "doctor" | "researcher" | "hospital"; specialty?: string; license_id?: string; hospital_id?: string }) => Promise<AuthUser>;
   logout: () => Promise<void>;
   hydrate: () => Promise<void>;
   toggleDarkMode: () => void;

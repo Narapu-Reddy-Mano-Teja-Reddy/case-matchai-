@@ -7,6 +7,7 @@ import {
   FileScan,
   Globe2,
   Home,
+  Inbox,
   LayoutDashboard,
   Lock,
   Menu,
@@ -36,6 +37,7 @@ const NAV_GROUPS = [
     title: "Care & Research",
     items: [
       { to: "/india-hospitals", label: "India Hospitals", icon: Building2 },
+      { to: "/hospital-inbox", label: "Hospital Inbox", icon: Inbox },
       { to: "/multilingual", label: "Patient Voice", icon: Globe2 },
       { to: "/research-rag", label: "Research Papers", icon: BookOpen },
       { to: "/evaluation", label: "Benchmarks", icon: BarChart3 },

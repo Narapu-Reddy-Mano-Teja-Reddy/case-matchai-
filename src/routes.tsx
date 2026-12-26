@@ -4,6 +4,7 @@ import { AuthAuditPage } from "@/pages/AuthAuditPage";
 import { DashboardPage } from "@/pages/DashboardPage";
 import { DoctorDashboardPage } from "@/pages/DoctorDashboardPage";
 import { EvaluationPage } from "@/pages/EvaluationPage";
+import { HospitalInboxPage } from "@/pages/HospitalInboxPage";
 import { HybridLabPage } from "@/pages/HybridLabPage";
 import { IndiaHospitalsPage } from "@/pages/IndiaHospitalsPage";
 import { MedicalRagPage } from "@/pages/MedicalRagPage";
@@ -24,6 +25,7 @@ export function AppRoutes() {
       <Route path="/patients" element={<PatientsTimelinePage />} />
       <Route path="/research-rag" element={<MedicalRagPage />} />
       <Route path="/india-hospitals" element={<IndiaHospitalsPage />} />
+      <Route path="/hospital-inbox" element={<HospitalInboxPage />} />
       <Route path="/multilingual" element={<MultilingualPage />} />
       <Route path="/settings-auth" element={<AuthAuditPage />} />
 

@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
-import { Lock, LogOut, Shield, UserCheck, FileText, RefreshCw } from "lucide-react";
+import { Lock, LogOut, Shield, UserCheck, FileText, RefreshCw, Inbox } from "lucide-react";
+import { Link } from "react-router-dom";
 import { AppShell } from "@/components/AppShell";
 import { useAuthStore } from "@/store/authStore";
-import { apiFetch } from "@/lib/v2Api";
+import { apiFetch, type IndiaHospital } from "@/lib/v2Api";
 
 export function AuthAuditPage() {
   const { user, login, register, logout, hydrate, loading } = useAuthStore();
@@ -10,14 +11,19 @@ export function AuthAuditPage() {
   const [email, setEmail] = useState("doctor@casetwin.local");
   const [password, setPassword] = useState("Doctor@12345");
   const [fullName, setFullName] = useState("");
-  const [role, setRole] = useState<"doctor" | "researcher">("doctor");
+  const [role, setRole] = useState<"doctor" | "researcher" | "hospital">("doctor");
   const [specialty, setSpecialty] = useState("");
+  const [hospitalId, setHospitalId] = useState("in-ap-aiims-mgl");
+  const [hospitals, setHospitals] = useState<IndiaHospital[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [auditLogs, setAuditLogs] = useState<any[]>([]);
   const [auditError, setAuditError] = useState<string | null>(null);
 
   useEffect(() => {
     hydrate();
+    apiFetch<{ hospitals: IndiaHospital[] }>("/api/v2/hospitals/india")
+      .then((res) => setHospitals(res.hospitals || []))
+      .catch(() => {});
   }, [hydrate]);
 
   const loadAudit = async () => {
@@ -41,7 +47,14 @@ export function AuthAuditPage() {
       if (mode === "login") {
         await login(email, password);
       } else {
-        await register({ email, password, full_name: fullName, role, specialty });
+        await register({
+          email,
+          password,
+          full_name: fullName,
+          role,
+          specialty,
+          hospital_id: role === "hospital" ? hospitalId : "",
+        });
       }
     } catch (err: any) {
       setError(err.message || "Authentication failed.");
@@ -74,12 +87,22 @@ export function AuthAuditPage() {
                 </div>
                 {user.specialty && <p className="mt-2 text-xs text-emerald-800">Specialty: {user.specialty}</p>}
               </div>
-              <button
-                onClick={logout}
-                className="inline-flex items-center gap-2 rounded-xl border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
-              >
-                <LogOut className="h-4 w-4" /> Sign Out
-              </button>
+              <div className="flex flex-wrap gap-2">
+                {(user.role === "hospital" || user.role === "admin") && (
+                  <Link
+                    to="/hospital-inbox"
+                    className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700"
+                  >
+                    <Inbox className="h-4 w-4" /> Open Hospital Inbox
+                  </Link>
+                )}
+                <button
+                  onClick={logout}
+                  className="inline-flex items-center gap-2 rounded-xl border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                >
+                  <LogOut className="h-4 w-4" /> Sign Out
+                </button>
+              </div>
             </div>
           ) : (
             <>
@@ -104,10 +127,20 @@ export function AuthAuditPage() {
                     <div className="grid grid-cols-2 gap-2">
                       <select className="mr-select" value={role} onChange={(e) => setRole(e.target.value as any)}>
                         <option value="doctor">Doctor</option>
+                        <option value="hospital">Hospital Desk</option>
                         <option value="researcher">Researcher</option>
                       </select>
-                      <input className="mr-input" placeholder="Specialty (optional)" value={specialty} onChange={(e) => setSpecialty(e.target.value)} />
+                      <input className="mr-input" placeholder={role === "hospital" ? "Department (e.g. Emergency)" : "Specialty (optional)"} value={specialty} onChange={(e) => setSpecialty(e.target.value)} />
                     </div>
+                    {role === "hospital" && (
+                      <select className="mr-select" value={hospitalId} onChange={(e) => setHospitalId(e.target.value)}>
+                        {hospitals.map((h) => (
+                          <option key={h.id} value={h.id}>
+                            {h.name} ({h.city})
+                          </option>
+                        ))}
+                      </select>
+                    )}
                   </>
                 )}
                 <input className="mr-input" type="email" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} required />
@@ -127,6 +160,8 @@ export function AuthAuditPage() {
                   <button type="button" onClick={() => { setEmail("admin@casetwin.local"); setPassword("Admin@12345"); setMode("login"); }} className="rounded-md bg-white border border-blue-200 px-2.5 py-1 hover:bg-blue-100">Admin</button>
                   <button type="button" onClick={() => { setEmail("doctor@casetwin.local"); setPassword("Doctor@12345"); setMode("login"); }} className="rounded-md bg-white border border-blue-200 px-2.5 py-1 hover:bg-blue-100">Doctor</button>
                   <button type="button" onClick={() => { setEmail("researcher@casetwin.local"); setPassword("Research@12345"); setMode("login"); }} className="rounded-md bg-white border border-blue-200 px-2.5 py-1 hover:bg-blue-100">Researcher</button>
+                  <button type="button" onClick={() => { setEmail("aiims@casetwin.local"); setPassword("Hospital@12345"); setMode("login"); }} className="rounded-md bg-white border border-cyan-300 px-2.5 py-1 text-cyan-800 hover:bg-cyan-50">AIIMS Hospital</button>
+                  <button type="button" onClick={() => { setEmail("nims@casetwin.local"); setPassword("Hospital@12345"); setMode("login"); }} className="rounded-md bg-white border border-cyan-300 px-2.5 py-1 text-cyan-800 hover:bg-cyan-50">NIMS Hospital</button>
                 </div>
               </div>
             </>

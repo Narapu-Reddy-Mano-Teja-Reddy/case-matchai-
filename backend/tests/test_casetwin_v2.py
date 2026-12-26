@@ -260,3 +260,60 @@ def test_feedback_patient_timeline_referral_and_multilingual():
         assert ml.status_code == 200
         assert len(ml.json()["glossary"]) == 2
         assert ml.json()["speech_locale"] == "te-IN"
+
+
+def test_hospital_login_and_referral_inbox():
+    with TestClient(app) as client:
+        # Doctor sends an emergency referral to AIIMS Mangalagiri
+        ref = client.post(
+            "/api/v2/referrals",
+            json={
+                "hospital_id": "in-ap-aiims-mgl",
+                "hospital_name": "AIIMS Mangalagiri",
+                "scheme_used": "Ayushman Bharat PM-JAY",
+                "specialty": "Pulmonology",
+                "urgency": "emergent",
+                "notes": "Emergency case: suspected acute pneumonia.",
+            },
+        )
+        assert ref.status_code == 200
+        rid = ref.json()["id"]
+
+        # Unauthenticated inbox access denied
+        assert client.get("/api/v2/hospital/inbox").status_code == 401
+
+        # Hospital desk logs in (AIIMS)
+        h_login = client.post(
+            "/api/v2/auth/login",
+            json={"email": "aiims@casetwin.local", "password": "Hospital@12345"},
+        )
+        assert h_login.status_code == 200
+        assert h_login.json()["user"]["role"] == "hospital"
+        h_headers = {"Authorization": f"Bearer {h_login.json()['access_token']}"}
+
+        # Sees the emergency referral in inbox
+        inbox = client.get("/api/v2/hospital/inbox", headers=h_headers)
+        assert inbox.status_code == 200
+        assert any(r["id"] == rid for r in inbox.json()["referrals"])
+
+        # Hospital accepts the emergency referral with a reply note
+        resp = client.post(
+            f"/api/v2/hospital/inbox/{rid}/respond",
+            json={"status": "accepted", "response_note": "Pulmonology emergency desk alerted."},
+            headers=h_headers,
+        )
+        assert resp.status_code == 200
+        assert resp.json()["status"] == "accepted"
+        assert "Pulmonology emergency desk alerted." in resp.json()["notes"]
+
+        # Different hospital (NIMS) must NOT be able to respond to AIIMS referral
+        nims_login = client.post(
+            "/api/v2/auth/login",
+            json={"email": "nims@casetwin.local", "password": "Hospital@12345"},
+        )
+        nims_headers = {"Authorization": f"Bearer {nims_login.json()['access_token']}"}
+        assert client.post(
+            f"/api/v2/hospital/inbox/{rid}/respond",
+            json={"status": "declined", "response_note": "Should fail"},
+            headers=nims_headers,
+        ).status_code == 403
