@@ -1,6 +1,6 @@
 import { useCallback, useRef, useState, useMemo, useEffect, type ButtonHTMLAttributes, type ReactNode } from "react";
 import { useDashboardStore } from "@/store/dashboardStore";
-import { Check, FileText, Loader2, MapPin, Settings2, Stethoscope, FolderOpen, Plus, HeartPulse, CloudOff, Scan, Microscope, Activity, ChevronLeft, Building2, X, Phone, ChevronRight } from "lucide-react";
+import { Check, FileText, Loader2, MapPin, Settings2, Stethoscope, FolderOpen, Plus, HeartPulse, CloudOff, Scan, Microscope, Activity, ChevronLeft, Building2, X, Phone, ChevronRight, UploadCloud } from "lucide-react";
 import { searchByImage, findHospitalsRoute } from "@/lib/mockUploadApis";
 import { computeProfileConfidence } from "@/lib/caseProfileUtils";
 
@@ -397,9 +397,34 @@ function UploadScreen({
                     </p>
                   </div>
 
-                  <div className="mt-2 flex items-center gap-2 px-4 py-2 rounded-full bg-white border border-zinc-200/60 shadow-sm text-[13px] font-medium text-zinc-500 transition-all duration-300 group-hover:shadow-md group-hover:border-zinc-300/60">
-                    <Loader2 className="w-3.5 h-3.5 animate-[spin_3s_linear_infinite] text-zinc-400" />
-                    Waiting for evidence...
+                  <div className="mt-2 flex flex-col items-center gap-3">
+                    <label className="cursor-pointer inline-flex items-center gap-2 rounded-full bg-blue-600 px-5 py-2.5 text-[13px] font-semibold text-white shadow-sm hover:bg-blue-700 transition-all active:scale-[0.98]">
+                      <UploadCloud className="w-4 h-4" />
+                      Upload X-Ray / DICOM
+                      <input
+                        type="file"
+                        accept=".png,.jpg,.jpeg,.webp,.dcm,.dicom,image/*"
+                        className="hidden"
+                        onChange={(e) => {
+                          const picked = e.target.files?.[0];
+                          if (picked) {
+                            handleFileForSearch(picked);
+                            onStepChange(1);
+                          }
+                          e.target.value = "";
+                        }}
+                      />
+                    </label>
+                    <a
+                      href="/hybrid"
+                      className="text-[12px] font-medium text-blue-600 hover:underline"
+                    >
+                      Or open Hybrid Lab (with Quality Check, Matches &amp; Hospital Referrals) →
+                    </a>
+                    <div className="flex items-center gap-2 px-4 py-1.5 rounded-full bg-white border border-zinc-200/60 shadow-sm text-[12px] font-medium text-zinc-500">
+                      <Loader2 className="w-3.5 h-3.5 animate-[spin_3s_linear_infinite] text-zinc-400" />
+                      Waiting for evidence...
+                    </div>
                   </div>
                 </div>
               </div>
